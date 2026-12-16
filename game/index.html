@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Twin Harbors — Spot the Difference</title>
+<meta name="description" content="Twin Harbors: four hand-painted spot-the-difference scenes — a dawn harbor, a night market, an orchard and a snowy station. Click each quiet lie in either picture before the clock runs out.">
+<style>
+  :root{
+    --ink:#f4ecd8; --dim:#b9c4c9; --panel:#10222e; --panel2:#16303f;
+    --accent:#ffb84d; --accent2:#4dd0c4; --bad:#ff6b6b; --good:#7ee08a;
+    --frame:#0a1822;
+  }
+  *{box-sizing:border-box; margin:0; padding:0}
+  body{
+    font-family:"Trebuchet MS","Segoe UI",Verdana,sans-serif;
+    background:radial-gradient(1200px 700px at 50% -10%, #1d4356 0%, #0a1822 60%);
+    color:var(--ink); min-height:100vh; padding:14px 16px 20px;
+  }
+  .wrap{max-width:1360px; margin:0 auto}
+  header{display:flex; flex-wrap:wrap; align-items:center; gap:14px 22px; margin-bottom:10px}
+  h1{font-size:30px; letter-spacing:.5px; color:var(--accent)}
+  h1 .sub{color:var(--accent2)}
+  .tagline{color:var(--dim); font-size:14px; margin-top:2px}
+  .hud{display:flex; flex-wrap:wrap; gap:10px; margin-left:auto}
+  .stat{background:var(--panel); border:1px solid #26506b; border-radius:12px;
+        padding:7px 16px; text-align:center; min-width:104px}
+  .stat .label{font-size:11px; letter-spacing:2px; color:var(--dim)}
+  .stat .value{font-size:24px; font-weight:bold; line-height:1.15}
+  .stat.remain .value{color:var(--accent)}
+  .stat.time.low .value{color:var(--bad)}
+  .bar{height:12px; background:#0d1f2b; border:1px solid #26506b; border-radius:7px;
+       overflow:hidden; margin:4px 0 12px}
+  .bar > div{height:100%; width:100%; border-radius:7px;
+       background:linear-gradient(90deg,var(--accent2),var(--accent)); transition:width .25s linear}
+  .bar.low > div{background:linear-gradient(90deg,#ff6b6b,#ffb84d)}
+  .scene-row{display:flex; flex-wrap:wrap; align-items:center; gap:12px; margin-bottom:10px}
+  .scene-name{font-size:20px; font-weight:bold}
+  .scene-name .no{color:var(--accent2)}
+  .pips{display:flex; gap:6px}
+  .pip{width:22px; height:22px; border-radius:50%; border:2px solid #3d6a86;
+       display:flex; align-items:center; justify-content:center; font-size:13px; color:transparent}
+  .pip.found{background:var(--good); border-color:var(--good); color:#12351a; font-weight:bold}
+  .message{margin-left:auto; font-size:16px; color:var(--accent); min-height:22px; font-weight:bold}
+  .boards{display:grid; grid-template-columns:1fr 1fr; gap:16px}
+  .board{background:var(--panel); border:2px solid #26506b; border-radius:16px; padding:10px}
+  .board.active{border-color:var(--accent2)}
+  .board .cap{display:flex; justify-content:space-between; font-size:12px;
+       letter-spacing:3px; color:var(--dim); padding:0 4px 8px}
+  .board .cap b{color:var(--ink)}
+  canvas{display:block; width:100%; height:auto; border-radius:10px; cursor:crosshair;
+       background:#87b5c9}
+  .controls{display:flex; flex-wrap:wrap; gap:10px; margin-top:14px; align-items:center}
+  button{font:inherit; font-weight:bold; font-size:16px; cursor:pointer;
+       background:var(--panel2); color:var(--ink); border:2px solid #2f6284;
+       border-radius:12px; padding:10px 20px}
+  button:hover{border-color:var(--accent)}
+  button:disabled{opacity:.45; cursor:default}
+  button.primary{background:var(--accent); color:#3a2403; border-color:var(--accent)}
+  .keys{color:var(--dim); font-size:13px; margin-left:auto}
+  .keys b{color:var(--ink); background:#1c3a4d; border-radius:5px; padding:1px 7px}
+  .overlay{position:fixed; inset:0; background:rgba(6,16,24,.78);
+       display:flex; align-items:center; justify-content:center; z-index:5}
+  .overlay[hidden]{display:none}
+  .card{background:linear-gradient(160deg,#17384c,#10222e); border:2px solid var(--accent);
+       border-radius:20px; padding:34px 42px; max-width:640px; width:92%;
+       text-align:center; box-shadow:0 24px 60px rgba(0,0,0,.55)}
+  .card h2{font-size:36px; color:var(--accent); margin-bottom:8px}
+  .card p{font-size:17px; line-height:1.55; color:var(--ink); margin:8px 0}
+  .card .small{font-size:14px; color:var(--dim)}
+  .card .row{display:flex; gap:12px; justify-content:center; margin-top:20px; flex-wrap:wrap}
+  .scene-pick{display:flex; gap:10px; justify-content:center; margin-top:16px; flex-wrap:wrap}
+  .scene-pick button{font-size:14px; padding:8px 14px}
+  @media (max-width:900px){ .boards{grid-template-columns:1fr} h1{font-size:24px} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Twin <span class="sub">Harbors</span></h1>
+      <div class="tagline">Two pictures, a handful of quiet lies. Spot every difference.</div>
+    </div>
+    <div class="hud">
+      <div class="stat remain"><div class="label">STILL HIDING</div><div class="value" id="remain">–</div></div>
+      <div class="stat"><div class="label">FOUND</div><div class="value" id="found">0 / 0</div></div>
+      <div class="stat time" id="timeStat"><div class="label">TIME</div><div class="value" id="time">0:00</div></div>
+      <div class="stat"><div class="label">SCORE</div><div class="value" id="score">0</div></div>
+      <div class="stat"><div class="label">COMBO</div><div class="value" id="combo">×1</div></div>
+    </div>
+  </header>
+
+  <div class="bar" id="timeBar"><div id="timeFill"></div></div>
+
+  <div class="scene-row">
+    <div class="scene-name"><span class="no" id="sceneNo">Scene 1 of 4</span> · <span id="sceneName">Harbor at Dawn</span></div>
+    <div class="pips" id="pips"></div>
+    <div class="message" id="message"></div>
+  </div>
+
+  <div class="boards">
+    <div class="board" id="boardL">
+      <div class="cap"><b>ORIGINAL</b><span>click a difference</span></div>
+      <canvas id="canvasL" width="640" height="480"></canvas>
+    </div>
+    <div class="board" id="boardR">
+      <div class="cap"><b>THE TWIN</b><span>or click it here</span></div>
+      <canvas id="canvasR" width="640" height="480"></canvas>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button id="hintBtn" type="button">Hint (<span id="hintsLeft">3</span>)</button>
+    <button id="pauseBtn" type="button">Pause</button>
+    <button id="restartBtn" type="button">Restart scene</button>
+    <button id="soundBtn" type="button">Sound: on</button>
+    <div class="keys">
+      <b>←↑↓→</b> move reticle · <b>Enter</b> mark · <b>Tab</b> switch picture ·
+      <b>H</b> hint · <b>P</b> pause
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="overlay">
+  <div class="card">
+    <h2 id="cardTitle">Twin Harbors</h2>
+    <p id="cardText"></p>
+    <p class="small" id="cardSmall"></p>
+    <div class="scene-pick" id="scenePick"></div>
+    <div class="row" id="cardButtons"></div>
+  </div>
+</div>
+
+<script type="module" src="src/game.js"></script>
+</body>
+</html>
